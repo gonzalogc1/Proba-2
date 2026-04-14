@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simulador Estocástico: Propagación de Información</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600&family=Fira+Code:wght@400;600&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://polyfill.io/v3/polyfill.min.js?features=es6"></script>
+    <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+    
+    <style>
+        /* Diseño "Dark Tech" Minimalista */
+        :root {
+            --bg-main: #0f172a;        
+            --bg-card: #1e293b;        
+            --border-color: #334155;   
+            --text-main: #f8fafc;      
+            --text-muted: #94a3b8;     
+            --accent: #38bdf8;         
+            --accent-glow: rgba(56, 189, 248, 0.2);
+            --font-ui: 'Inter', sans-serif;
+            --font-code: 'Fira Code', monospace;
+        }
+
+        body {
+            font-family: var(--font-ui);
+            background-color: var(--bg-main);
+            color: var(--text-main);
+            margin: 0;
+            padding: 30px 15px;
+            display: flex;
+            justify-content: center;
+            min-height: 100vh;
+        }
+
+        .dashboard {
+            max-width: 1000px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        /* Tarjeta de Contexto del Problema Generalizado */
+        .problem-context {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-left: 5px solid var(--accent);
+            padding: 25px 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        .problem-context h1 {
+            margin-top: 0;
+            margin-bottom: 15px;
+            font-size: 22px;
+            color: var(--accent);
+            letter-spacing: 0.5px;
+        }
+
+        .problem-context p {
+            font-size: 15px;
+            line-height: 1.6;
+            margin: 0 0 15px 0;
+            color: #cbd5e1;
+        }
+
+        .problem-context ul {
+            margin: 0;
+            padding-left: 20px;
+            color: var(--text-muted);
+            line-height: 1.6;
+            font-size: 14.5px;
+        }
+        
+        .problem-context strong {
+            color: #f8fafc;
+            font-family: var(--font-code);
+            font-size: 0.95em;
+        }
+
+        /* Contenedor del Simulador */
+        .simulator-grid {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 25px;
+        }
+
+        @media (max-width: 800px) {
+            .simulator-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Panel Lateral (Controles) */
+        .controls-panel {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            padding: 25px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            color: var(--text-muted);
+            margin-bottom: 8px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        select, input[type="number"], input[type="range"] {
+            width: 100%;
+            padding: 10px;
+            background-color: #0f172a;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            color: var(--text-main);
+            font-family: var(--font-code);
+            font-size: 14px;
+            box-sizing: border-box;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        select:focus, input[type="number"]:focus {
+            border-color: var(--accent);
+            box-shadow: 0 0 0 3px var(--accent-glow);
+        }
+
+        input[type="range"] {
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .value-display {
+            float: right;
+            color: var(--accent);
+            font-weight: bold;
+        }
+
+        /* Panel Principal (Gráfica y Resultados) */
+        .main-panel {
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .chart-container {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            height: 350px;
+            position: relative;
+        }
+
+        /* Sección Matemática */
+        .math-section {
+            background-color: #0f172a;
+            border: 1px dashed var(--border-color);
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            overflow-x: auto;
+        }
+
+        .math-title {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        /* Caja de Conclusión */
+        .result-box {
+            background: linear-gradient(145deg, #1e293b 0%, #0f172a 100%);
+            border: 1px solid var(--border-color);
+            border-top: 3px solid var(--accent);
+            padding: 20px;
+            border-radius: 12px;
+            font-size: 15px;
+            line-height: 1.6;
+            color: #cbd5e1;
+        }
+
+        .result-box strong {
+            color: var(--accent);
+        }
+    </style>
+</head>
+<body>
+
+    <div class="dashboard">
+        
+        <div class="problem-context">
+            <h1>Modelo de Propagación de Información</h1>
+            <p>En este escenario, modelamos la propagación de una unidad de información (ej. un rumor o una noticia) dentro de una población. Cada individuo que entra en contacto con la información tiene una probabilidad estática <strong>p</strong> de aceptarla como verdadera (éxito) o rechazarla (fracaso).</p>
+            <p>Este simulador permite aplicar inferencia estadística para predecir el comportamiento del sistema mediante dos enfoques:</p>
+            <ul>
+                <li><strong>Enfoque Binomial Negativo:</strong> Calcula la probabilidad de tener que evaluar exactamente a <strong>n</strong> personas para encontrar a <strong>k</strong> que acepten la información. (Condición: la última persona evaluada <em>debe</em> ser una de las que acepta).</li>
+                <li><strong>Enfoque Binomial Clásico:</strong> Si aislamos una muestra fija de <strong>n</strong> personas, calcula la probabilidad de que exactamente <strong>k</strong> de ellas acepten la información, sin importar en qué orden lo hagan.</li>
+            </ul>
+        </div>
+
+        <div class="simulator-grid">
+            
+            <div class="controls-panel">
+                <div class="control-group">
+                    <label>Distribución a usar</label>
+                    <select id="tipo-dist">
+                        <option value="neg_binomial">Binomial Negativa (El último cree)</option>
+                        <option value="binomial">Binomial Clásica (Orden no importa)</option>
+                    </select>
+                </div>
+
+                <div class="control-group">
+                    <label>Probabilidad base (p): <span id="val-p" class="value-display">0.50</span></label>
+                    <input type="range" id="prob-p" min="0.01" max="0.99" step="0.01" value="0.50">
+                </div>
+
+                <div class="control-group">
+                    <label>Éxitos deseados [k]:</label>
+                    <input type="number" id="input-k" min="1" value="3">
+                </div>
+
+                <div class="control-group">
+                    <label>Población objetivo [n]:</label>
+                    <input type="number" id="input-n" min="1" value="5">
+                </div>
+            </div>
+
+            <div class="main-panel">
+                <div class="chart-container">
+                    <canvas id="distChart"></canvas>
+                </div>
+
+                <div class="math-section">
+                    <span class="math-title">Sustitución en Fórmula Analítica</span>
+                    <div id="formula-dinamica"></div>
+                </div>
+
+                <div class="result-box" id="story-text">
+                    Calculando resultados...
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        // Lógica Matemática
+        function combinacion(n, k) {
+            if (k < 0 || k > n) return 0;
+            if (k === 0 || k === n) return 1;
+            if (k > n / 2) k = n - k;
+            let res = 1;
+            for (let i = 1; i <= k; i++) { res = res * (n - i + 1) / i; }
+            return res;
+        }
+
+        function binomialNegativa(x, k, p) {
+            if (x < k) return 0;
+            return combinacion(x - 1, k - 1) * Math.pow(p, k) * Math.pow(1 - p, x - k);
+        }
+
+        function binomialClasica(n, x, p) {
+            if (x < 0 || x > n) return 0;
+            return combinacion(n, x) * Math.pow(p, x) * Math.pow(1 - p, n - x);
+        }
+
+        // Configuración de Chart.js para Dark Mode
+        let distChart;
+        const ctx = document.getElementById('distChart').getContext('2d');
+
+        function inicializarGrafica() {
+            Chart.defaults.color = "#94a3b8";
+            Chart.defaults.font.family = "'Fira Code', monospace";
+
+            distChart = new Chart(ctx, {
+                type: 'bar',
+                data: { labels: [], datasets: [{ label: 'P(X)', data: [], backgroundColor: [], borderRadius: 4 }] },
+                options: {
+                    responsive: true, maintainAspectRatio: false,
+                    plugins: { 
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#0f172a',
+                            borderColor: '#38bdf8',
+                            borderWidth: 1,
+                            padding: 10,
+                            callbacks: { label: function(c) { return ' ' + (c.raw * 100).toFixed(4) + '%'; } }
+                        }
+                    },
+                    scales: {
+                        x: { grid: { display: false } },
+                        y: { 
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            title: { display: true, text: 'Probabilidad', font: { family: "'Inter', sans-serif" } }, 
+                            beginAtZero: true 
+                        }
+                    },
+                    animation: { duration: 300 }
+                }
+            });
+        }
+
+        function actualizarSimulador() {
+            let tipo = document.getElementById('tipo-dist').value;
+            let p = parseFloat(document.getElementById('prob-p').value);
+            let k = parseInt(document.getElementById('input-k').value);
+            let n = parseInt(document.getElementById('input-n').value);
+
+            if (isNaN(k) || k < 1) k = 1;
+            if (isNaN(n) || n < 1) n = 1;
+            document.getElementById('val-p').innerText = p.toFixed(2);
+
+            let labels = [], data = [], bgColors = [];
+            let probExacta = 0;
+            let formulaLaTeX = "";
+            let textoHistoria = "";
+
+            let colorBase = '#334155'; // Gris oscuro para barras normales
+            let colorResaltado = '#38bdf8'; // Cyan para la barra seleccionada
+
+            if (tipo === 'neg_binomial') {
+                let limite = Math.max(k + 12, n + 4);
+                for (let x = k; x <= limite; x++) {
+                    labels.push(x);
+                    let py = binomialNegativa(x, k, p);
+                    data.push(py);
+                    bgColors.push(x === n ? colorResaltado : colorBase);
+                }
+                probExacta = binomialNegativa(n, k, p);
+                formulaLaTeX = `$$ P(X=${n}) = \\binom{${n}-1}{${k}-1} (${p.toFixed(2)})^{${k}} (1-${p.toFixed(2)})^{${n}-${k}} = ${probExacta.toFixed(5)} $$`;
+                
+                textoHistoria = `Usando la <strong>Distribución Binomial Negativa</strong>, calculamos la probabilidad de que el individuo número <strong>${n}</strong> sea exactamente el <strong>${k}º</strong> en aceptar la información. `;
+
+            } else {
+                for (let x = 0; x <= n; x++) {
+                    labels.push(x);
+                    let py = binomialClasica(n, x, p);
+                    data.push(py);
+                    bgColors.push(x === k ? colorResaltado : colorBase);
+                }
+                probExacta = binomialClasica(n, k, p);
+                formulaLaTeX = `$$ P(X=${k}) = \\binom{${n}}{${k}} (${p.toFixed(2)})^{${k}} (1-${p.toFixed(2)})^{${n}-${k}} = ${probExacta.toFixed(5)} $$`;
+                
+                textoHistoria = `Usando la <strong>Distribución Binomial Clásica</strong>, calculamos la probabilidad de que exactamente <strong>${k}</strong> individuos de una muestra de <strong>${n}</strong> acepten la información, sin importar el orden de los eventos. `;
+            }
+
+            let porcentaje = (probExacta * 100).toFixed(3);
+            textoHistoria += `<br><br>El resultado analítico es <strong>${probExacta.toFixed(5)}</strong>, lo que equivale a un <strong>${porcentaje}%</strong> de probabilidad de que este evento ocurra en el sistema.`;
+
+            // Actualizar vista
+            distChart.data.labels = labels;
+            distChart.data.datasets[0].data = data;
+            distChart.data.datasets[0].backgroundColor = bgColors;
+            distChart.update();
+
+            document.getElementById('story-text').innerHTML = textoHistoria;
+
+            let mathElement = document.getElementById('formula-dinamica');
+            mathElement.innerHTML = formulaLaTeX;
+            if (window.MathJax) { MathJax.typesetPromise([mathElement]).catch(err => console.error(err)); }
+        }
+
+        window.onload = function() {
+            inicializarGrafica();
+            actualizarSimulador();
+            document.getElementById('tipo-dist').addEventListener('change', actualizarSimulador);
+            document.getElementById('prob-p').addEventListener('input', actualizarSimulador);
+            document.getElementById('input-k').addEventListener('input', actualizarSimulador);
+            document.getElementById('input-n').addEventListener('input', actualizarSimulador);
+        };
+    </script>
+</body>
+</html>
